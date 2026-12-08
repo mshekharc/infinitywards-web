@@ -207,7 +207,7 @@ window.InfinityRain = (() => {
     const ctx = mask.getContext('2d', { willReadFrequently: true });
     const font = '750 100px ' + getComputedStyle(document.body).fontFamily;
     ctx.font = font;
-    const text = 'InfinityWards';
+    const text = 'Mrigank';
     const bounds = ctx.measureText(text);
     mask.width = Math.ceil(bounds.width) + 12;
     mask.height = Math.ceil(bounds.actualBoundingBoxAscent + bounds.actualBoundingBoxDescent) + 10;
@@ -298,7 +298,7 @@ window.InfinityRain = (() => {
         }
       });
     }
-    function render(t, mix, opening) {
+    function render(t, mix, opening, input) {
       lastTime = t;
       lastMix = mix;
       lastOpening = opening;
@@ -310,7 +310,11 @@ window.InfinityRain = (() => {
         const x = w / 2 + s.x * magnify + sway * shift * Math.min(w * .08, 76);
         const pitch = s.pitch * magnify, size = pitch * 1.68;
         if (x < -size || x > w + size) continue;
-        const offsetY = lift * shift * 35;
+        // Keep the scroll displacement bounded and depth-dependent.
+        const parallax = input ? Math.sin(input.scroll / 620) * 28 * s.layer.mobility : 0;
+        const offsetY = lift * shift * 35 + parallax;
+        const dx = input ? x - input.x : 0;
+        const nearby = input && input.strength > 0 && Math.abs(dx) < 115;
         const cycle = s.phase + t * s.speed;
         const head = Math.floor(cycle);
         const first = Math.ceil((-size - offsetY) / pitch);
@@ -332,11 +336,14 @@ window.InfinityRain = (() => {
             larger.set(points);
             points = larger;
           }
-          points[used++] = x;
-          points[used++] = row * pitch + offsetY;
+          const y = row * pitch + offsetY;
+          const dy = nearby ? y - input.y : 0;
+          const wake = nearby ? input.strength * Math.max(0, 1 - (dx * dx + dy * dy) / 13225) : 0;
+          points[used++] = x + dx * wake * .42 * s.layer.mobility;
+          points[used++] = y + dy * wake * .16;
           points[used++] = size;
           points[used++] = glyph;
-          points[used++] = light;
+          points[used++] = light + wake * .85;
           points[used++] = tip;
           points[used++] = s.layer.blur;
         }

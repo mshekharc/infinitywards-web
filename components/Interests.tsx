@@ -33,7 +33,7 @@ const interests = [
 
 export default function Interests() {
   return (
-    <section id="interests" className="portfolio-band py-32 px-6">
+    <section tabIndex={-1} id="interests" className="portfolio-band py-32 px-6">
       <div className="max-w-6xl mx-auto">
         <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
           Interests

@@ -7,7 +7,7 @@ const skills = [
 
 export default function About() {
   return (
-    <section id="about" className="py-32 px-6">
+    <section tabIndex={-1} id="about" className="py-32 px-6">
       <div className="max-w-6xl mx-auto">
         <div className="grid md:grid-cols-2 gap-16 items-start">
           <div>

@@ -1,24 +1,49 @@
-const projects = [
+import Image from 'next/image'
+import { ArrowUpRight, Braces, Layers, Network, Terminal } from 'lucide-react'
+import { profile } from '@/lib/portfolio'
+
+type Project = {
+  title: string
+  description: string
+  tags: string[]
+  status: string
+  icon: typeof Network
+  note: string
+  thumbnail?: { src: string, alt: string }
+  repo?: string
+  live?: string
+}
+
+const projects: Project[] = [
   {
     title: 'CML SD-WAN Lab',
+    icon: Network,
+    note: 'Centralized control policies, application-aware routing, hub-and-spoke, and data policies were verified with live traffic.',
     description: 'Full Cisco SD-WAN topology in Cisco Modeling Labs — vManage, vSmart, vBond, and C8000v edges with centralized policies, AAR, hub-and-spoke, and VPN segmentation.',
     tags: ['Cisco SD-WAN', 'CML', 'Python', 'REST API'],
     status: 'Active',
   },
   {
     title: 'Agent Studio',
+    icon: Layers,
+    note: 'Shared authentication eliminates repeated auth prompts across the three development tools.',
     description: 'Multi-agent workspace integrating Claude Code, OpenAI Codex CLI, and Cursor with unified authentication and shared API key management.',
     tags: ['Claude API', 'OpenAI', 'Next.js', 'Python'],
     status: 'Active',
   },
   {
     title: 'Network Automation Scripts',
+    icon: Terminal,
+    note: 'The scripts use the vManage REST API to work with certificates, verify OMP, and deploy policies.',
     description: 'Python-based automation for SD-WAN policy management via vManage REST API — certificate lifecycle, OMP verification, and policy deployment.',
     tags: ['Python', 'REST API', 'SD-WAN', 'Automation'],
     status: 'Active',
   },
   {
     title: 'InfinityWards.com',
+    icon: Braces,
+    live: profile.url,
+    note: 'Next.js serves the portfolio, Supabase handles contact messages, and Vercel hosts the custom domain.',
     description: 'This site — a dynamic full-stack personal portfolio built with Next.js, Tailwind CSS, and Supabase. Deployed on Vercel with custom domain.',
     tags: ['Next.js', 'Supabase', 'Vercel', 'TypeScript'],
     status: 'Live',
@@ -27,7 +52,7 @@ const projects = [
 
 export default function Projects() {
   return (
-    <section id="projects" className="portfolio-band py-32 px-6">
+    <section tabIndex={-1} id="projects" className="portfolio-band py-32 px-6">
       <div className="max-w-6xl mx-auto">
         <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
           Projects
@@ -36,46 +61,27 @@ export default function Projects() {
 
         <div className="grid md:grid-cols-2 gap-6">
           {projects.map(p => (
-            <div
-              key={p.title}
-              className="rounded-xl p-6 flex flex-col gap-4 transition-all duration-200 hover:border-indigo-500/30"
-              style={{
-                background: 'var(--background)',
-                border: '1px solid var(--surface-border)',
-              }}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <h3 className="text-lg font-semibold">{p.title}</h3>
-                <span
-                  className="shrink-0 text-xs px-2 py-0.5 rounded-full"
-                  style={{
-                    background: p.status === 'Live' ? 'rgba(34,197,94,0.1)' : 'rgba(99,102,241,0.1)',
-                    color: p.status === 'Live' ? '#22c55e' : 'var(--accent)',
-                    border: `1px solid ${p.status === 'Live' ? 'rgba(34,197,94,0.2)' : 'rgba(99,102,241,0.2)'}`,
-                  }}
-                >
-                  {p.status}
-                </span>
+            <article key={p.title} className="project-card">
+              {p.thumbnail && <Image src={p.thumbnail.src} alt={p.thumbnail.alt}
+                width={720} height={405} sizes="(min-width: 768px) 50vw, 100vw" className="project-thumbnail" />}
+              <div className="flex justify-between items-center">
+                <p.icon size={26} strokeWidth={1.5} aria-hidden="true" className="project-icon" />
+                <span className="project-status">{p.status}</span>
               </div>
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-                {p.description}
-              </p>
-              <div className="flex flex-wrap gap-2 mt-auto">
-                {p.tags.map(tag => (
-                  <span
-                    key={tag}
-                    className="text-xs px-2 py-0.5 rounded"
-                    style={{
-                      background: 'var(--surface)',
-                      color: 'var(--muted)',
-                      border: '1px solid var(--surface-border)',
-                    }}
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
+              <h3 className="text-2xl font-semibold tracking-tight">{p.title}</h3>
+              <p className="project-description">{p.description}</p>
+              <ul className="project-tags" aria-label="Technologies">
+                {p.tags.map(tag => <li key={tag}>{tag}</li>)}
+              </ul>
+              <details>
+                <summary>Implementation notes<span className="sr-only"> for {p.title}</span></summary>
+                <p>{p.note}</p>
+              </details>
+              {(p.repo || p.live) && <div className="project-links">
+                {p.repo && <a href={p.repo}>Repository<span className="sr-only"> for {p.title}</span> <ArrowUpRight size={15} /></a>}
+                {p.live && <a href={p.live}>Live site<span className="sr-only"> for {p.title}</span> <ArrowUpRight size={15} /></a>}
+              </div>}
+            </article>
           ))}
         </div>
       </div>

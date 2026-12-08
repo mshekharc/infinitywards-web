@@ -23,7 +23,7 @@ const achievements = [
 
 export default function Achievements() {
   return (
-    <section id="achievements" className="py-32 px-6">
+    <section tabIndex={-1} id="achievements" className="py-32 px-6">
       <div className="max-w-6xl mx-auto">
         <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
           Achievements

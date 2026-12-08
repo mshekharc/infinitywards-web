@@ -6,7 +6,7 @@
   const notice = document.querySelector('#notice');
   const scenes = document.querySelectorAll('[data-scene]');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let paused = motion.matches;
+  let paused = motion.matches || !!navigator.connection?.saveData;
   let frame = 0, previous = 0, elapsed = 0, mix = 0, target = 0;
   let quality = 1, sampleMs = 0, samples = 0, idleTimer = 0;
   let renderer;
@@ -18,7 +18,10 @@
     return;
   }
 
-  function paint() { renderer.render(elapsed, mix); }
+  function paint() {
+    const opening = !motion.matches && !navigator.connection?.saveData && elapsed < 3.76 ? elapsed : undefined;
+    renderer.render(elapsed, mix, opening);
+  }
   function resize() { renderer.resize(quality); paint(); }
   function animate(now) {
     frame = 0;
