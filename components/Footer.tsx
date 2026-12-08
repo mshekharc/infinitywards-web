@@ -1,3 +1,5 @@
+import { profile } from '@/lib/portfolio'
+
 export default function Footer() {
   return (
     <footer
@@ -11,15 +13,18 @@ export default function Footer() {
         <span>
           <span style={{ color: 'var(--accent)' }}>∞</span> InfinityWards — Mrigank Shekhar Chaubey
         </span>
-        <div className="flex gap-6">
+        <div className="flex flex-wrap justify-center gap-6">
+          <a href="/rain.html" className="hover:text-white transition-colors">
+            Digital rain
+          </a>
           <a
-            href="mailto:mriganksc@infinitywards.com"
+            href={`mailto:${profile.email}`}
             className="hover:text-white transition-colors"
           >
             Email
           </a>
           <a
-            href="https://github.com/mshekharc"
+            href={profile.github}
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-white transition-colors"
@@ -27,7 +32,7 @@ export default function Footer() {
             GitHub
           </a>
           <a
-            href="https://www.linkedin.com/in/mrigank-shekhar-chaubey-41379598/"
+            href={profile.linkedin}
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-white transition-colors"

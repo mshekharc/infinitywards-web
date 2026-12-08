@@ -23,12 +23,14 @@ const achievements = [
 
 export default function Achievements() {
   return (
-    <section id="achievements" className="py-32 px-6">
+    <section tabIndex={-1} id="achievements" className="py-32 px-6">
       <div className="max-w-6xl mx-auto">
-        <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
-          Achievements
-        </span>
-        <h2 className="text-4xl font-bold mt-3 mb-12">Milestones</h2>
+        <header className="rain-scrim w-fit mb-12">
+          <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
+            Achievements
+          </span>
+          <h2 className="text-4xl font-bold mt-3">Milestones</h2>
+        </header>
 
         <div className="relative">
           {/* Timeline line */}
@@ -41,7 +43,7 @@ export default function Achievements() {
             {achievements.map((a, i) => (
               <div key={i} className="flex gap-8 items-start">
                 <div className="hidden md:flex flex-col items-center gap-2 shrink-0 w-16 pt-1">
-                  <span className="text-sm font-mono font-semibold" style={{ color: 'var(--accent)' }}>
+                  <span className="rain-scrim text-sm font-mono font-semibold" style={{ color: 'var(--accent)' }}>
                     {a.year}
                   </span>
                   <div
