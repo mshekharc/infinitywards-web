@@ -200,43 +200,78 @@ window.InfinityRain = (() => {
     return t * t * (3 - 2 * t);
   };
 
-  // Sample the letterforms once, then pair each sample with a visible rain
-  // glyph from a nearby column. The text itself never gets painted on screen.
-  function makeWordmark(points, used, w, h, seed) {
+  // End-credits wordmark. The text is rasterised once to a hidden mask, then
+  // mapped onto a grid of glyph cells; only cells inside the letterforms take
+  // part. Each cell cycles random glyphs, decelerates and locks onto a fixed
+  // glyph, so the word is built out of rain characters. Timings (seconds from
+  // the start of the opening) are shared with both players via `intro`.
+  const WORDMARK = 'infinitywards';
+  const intro = {
+    resolveStart: .45,  // first cells begin cycling
+    cycle: .7,          // how long a cell cycles before it locks
+    resolveSpread: .8,  // left-to-right lock-in stagger across the word
+    settleJitter: .15,  // extra top-to-bottom and random lock-in stagger (each)
+    release: 3.0,       // dissolve begins; last lock ~2.25s, so ~0.75s fully readable
+    releaseSpread: .45, // left-to-right / random stagger of the dissolve
+    dissolve: .8,       // per-cell fall + fade duration (last cell done ~4.25s)
+    reveal: 3.3,        // page content fades in (players read this)
+    end: 4.4            // opening finished; ambient rain only
+  };
+  function makeWordmark(w, h, seed) {
     const mask = document.createElement('canvas');
     const ctx = mask.getContext('2d', { willReadFrequently: true });
-    const font = '750 100px ' + getComputedStyle(document.body).fontFamily;
+    const font = '800 100px ' + getComputedStyle(document.body).fontFamily;
     ctx.font = font;
-    const text = 'Mrigank';
-    const bounds = ctx.measureText(text);
-    mask.width = Math.ceil(bounds.width) + 12;
-    mask.height = Math.ceil(bounds.actualBoundingBoxAscent + bounds.actualBoundingBoxDescent) + 10;
+    const measure = text => {
+      const m = ctx.measureText(text);
+      return { text, width: m.width, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent };
+    };
+    // One line where it fits legibly; narrow portrait screens wrap to two.
+    const single = measure(WORDMARK);
+    const singleHeight = single.ascent + single.descent;
+    const singleScale = Math.min(w * .9 / single.width, h * .3 / singleHeight);
+    const lines = singleScale * singleHeight >= 92 || w > h
+      ? [single] : [measure(WORDMARK.slice(0, 8)), measure(WORDMARK.slice(8))];
+    const ascent = Math.max(...lines.map(l => l.ascent)), descent = Math.max(...lines.map(l => l.descent));
+    const lineHeight = ascent + descent + 14;
+    mask.width = Math.ceil(Math.max(...lines.map(l => l.width))) + 12;
+    mask.height = Math.ceil(lineHeight * lines.length) + 6;
     ctx.font = font;
-    ctx.fillText(text, 6, bounds.actualBoundingBoxAscent + 5);
+    ctx.textAlign = 'center';
+    lines.forEach((line, i) => ctx.fillText(line.text, mask.width / 2, 5 + ascent + i * lineHeight));
     const pixels = ctx.getImageData(0, 0, mask.width, mask.height).data;
-    const scale = Math.min(w * .88 / mask.width, h * .23 / mask.height, 2.05);
-    const left = (w - mask.width * scale) / 2, top = (h - mask.height * scale) / 2;
-    const columns = Array.from({ length: 24 }, () => []);
-    const column = x => Math.min(23, Math.max(0, Math.floor(24 * x / w)));
-    for (let p = 0; p < used; p += 7) {
-      if (points[p+1] >= 0 && points[p+1] < h) columns[column(points[p])].push(p);
-    }
-    const marks = [];
-    for (let y = 2; y < mask.height; y += 3) {
-      for (let x = 2; x < mask.width; x += 3) {
-        if (pixels[(y * mask.width + x) * 4 + 3] < 110) continue;
-        const targetX = left + x * scale, targetY = top + y * scale;
-        const key = hash(seed + x * 1237 + y);
-        const candidates = columns[column(targetX + (unit(key) - .5) * w * .19)];
-        if (!candidates.length && !used) continue;
-        const at = candidates.length ? candidates[key % candidates.length] : (key % (used / 7)) * 7;
-        const grain = unit(key + 1);
-        marks.push({ targetX, targetY, x: points[at], y: points[at+1], glyph: points[at+3],
-          originSize: points[at+2], originLight: points[at+4], size: scale * (6.8 + grain * 2.1),
-          delay: .24 + x / mask.width * .27 + grain * .25, grain });
+    const scale = Math.min(w * .9 / mask.width, h * (lines.length > 1 ? .42 : .3) / mask.height, 3);
+    // Cell size follows the rendered word: ~19 cells per text line height, clamped to 5.5-11px.
+    const cellX = Math.max(5.5, Math.min(11, (lineHeight * scale) / 19));
+    const cellY = cellX * 1.2;
+    const width = mask.width * scale, height = mask.height * scale;
+    const left = (w - width) / 2, top = (h - height) / 2;
+    const cols = Math.floor(width / cellX), rows = Math.floor(height / cellY);
+    const coverage = (mx, my) => {
+      const x = Math.min(mask.width - 1, Math.max(0, Math.round(mx)));
+      const y = Math.min(mask.height - 1, Math.max(0, Math.round(my)));
+      return pixels[(y * mask.width + x) * 4 + 3];
+    };
+    const cells = [];
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const cx = (col + .5) * cellX, cy = (row + .5) * cellY;
+        // Four sub-samples per cell keep thin strokes from dropping out.
+        let ink = 0;
+        for (const [ox, oy] of [[-.22, -.22], [.22, -.22], [-.22, .22], [.22, .22]]) {
+          ink += coverage((cx + ox * cellX) / scale, (cy + oy * cellY) / scale);
+        }
+        if (ink < 4 * 255 * .42) continue;
+        const key = hash(seed + 7919 + col * 1543 + row * 37);
+        const grain = unit(key + 1), along = cx / width, down = cy / height;
+        const lock = intro.resolveStart + intro.cycle + along * intro.resolveSpread
+          + (down + grain) * intro.settleJitter;
+        cells.push({ x: left + cx, y: top + cy, key, grain, lock,
+          glyph: hash(key + 3) % count,
+          release: intro.release + (along * .55 + grain * .45) * intro.releaseSpread });
       }
     }
-    return marks;
+    return { cells, size: cellY * 1.62, cellY };
   }
   const layers = [
     { pitch: 9, spacing: 1.28, light: .24, blur: .78, mobility: .12 },
@@ -349,27 +384,52 @@ window.InfinityRain = (() => {
         }
       }
       if (opening !== undefined) {
-        wordmark ??= makeWordmark(points, used, w, h, seed);
-        const dim = 1 - .84 * smooth((opening - .32) / 1.3) * (1 - smooth((opening - 2.95) / .78));
+        wordmark ??= makeWordmark(w, h, seed);
+        // Ambient rain recedes while the word resolves, then returns as it dissolves.
+        const dim = 1 - .8 * smooth((opening - intro.resolveStart) / 1.2)
+          * (1 - smooth((opening - intro.release) / (intro.releaseSpread + intro.dissolve)));
         for (let p = 4; p < used; p += 7) points[p] *= dim;
-        const needed = used + wordmark.length * 7;
+        const { cells, size, cellY } = wordmark;
+        const needed = used + cells.length * 7;
         if (points.length < needed) {
           const larger = new Float32Array(Math.max(needed, points.length * 2));
           larger.set(points);
           points = larger;
         }
-        for (const mark of wordmark) {
-          if (opening < mark.delay) continue;
-          const gather = smooth((opening - mark.delay) / 1.04);
-          const fall = smooth((opening - 2.60 - mark.grain * .40) / .76);
-          if (fall >= 1) continue;
-          const shimmer = .5 + .5 * Math.sin(opening * 5 - mark.targetX / w * 7);
-          points[used++] = mark.x + (mark.targetX - mark.x) * gather;
-          points[used++] = mark.y + (mark.targetY - mark.y) * gather + fall * fall * h * (.18 + mark.grain * .26);
-          points[used++] = mark.originSize + (mark.size - mark.originSize) * gather;
-          points[used++] = mark.glyph;
-          points[used++] = ((1 - gather) * mark.originLight + gather * (1.08 + .52 * mark.grain)) * (1 - fall);
-          points[used++] = gather * (.42 + .42 * shimmer);
+        for (const cell of cells) {
+          const appear = cell.lock - intro.cycle;
+          if (opening < appear) continue;
+          const fallen = (opening - cell.release) / intro.dissolve;
+          if (fallen >= 1) continue;
+          let glyph = cell.glyph, light, tip, y = cell.y;
+          if (opening < cell.lock) {
+            // Cycling: fast at first, decelerating into the lock.
+            const left = (cell.lock - opening) / intro.cycle, progress = 1 - left;
+            glyph = hash(cell.key + Math.floor(15 * Math.pow(left, 1.6))) % count;
+            const head = Math.max(0, 1 - progress / .18);
+            light = smooth(progress / .14) * (.25 + .8 * smooth(progress)) * (.85 + .15 * unit(cell.key + Math.floor(opening * 24)));
+            tip = Math.max(head, .4 * smooth(progress));
+          } else {
+            // Locked: brief brightening flash, then a steady readable glow.
+            const since = opening - cell.lock;
+            const flash = smooth(since / .1) * Math.exp(-Math.max(0, since - .1) * 3.5);
+            const shimmer = .95 + .05 * Math.sin(opening * 6 + cell.x / w * 8);
+            light = (1.05 + .38 * flash) * shimmer;
+            tip = .4 + .5 * flash;
+          }
+          if (fallen > 0) {
+            // Release: glyphs resume cycling, fall and fade back into the rain.
+            glyph = hash(cell.key + 101 + Math.floor(fallen * 16)) % count;
+            y += fallen * fallen * cellY * (5 + cell.grain * 9);
+            light *= 1 - smooth(fallen);
+            tip *= 1 - smooth(fallen * 1.6);
+          }
+          points[used++] = cell.x;
+          points[used++] = y;
+          points[used++] = size;
+          points[used++] = glyph;
+          points[used++] = light;
+          points[used++] = tip;
           points[used++] = .05;
         }
       } else {
@@ -383,5 +443,5 @@ window.InfinityRain = (() => {
     }
     return { resize, render, dispose };
   }
-  return { attach };
+  return { attach, intro };
 })();

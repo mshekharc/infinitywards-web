@@ -19,7 +19,8 @@
   }
 
   function paint() {
-    const opening = !motion.matches && !navigator.connection?.saveData && elapsed < 3.76 ? elapsed : undefined;
+    const end = window.InfinityRain.intro?.end ?? 4.4;
+    const opening = !motion.matches && !navigator.connection?.saveData && elapsed < end ? elapsed : undefined;
     renderer.render(elapsed, mix, opening);
   }
   function resize() { renderer.resize(quality); paint(); }

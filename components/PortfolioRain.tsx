@@ -11,8 +11,16 @@ type RainRenderer = {
 
 declare global {
   interface Window {
-    InfinityRain?: { attach: (canvas: HTMLCanvasElement, options: { allowCanvas2D: boolean }) => RainRenderer }
+    InfinityRain?: {
+      attach: (canvas: HTMLCanvasElement, options: { allowCanvas2D: boolean }) => RainRenderer
+      intro?: { reveal: number, end: number }
+    }
   }
+}
+
+const smooth = (value: number) => {
+  const t = Math.max(0, Math.min(1, value))
+  return t * t * (3 - 2 * t)
 }
 
 // Runs as the server HTML is parsed, before the portfolio content can paint.
@@ -66,7 +74,8 @@ export default function PortfolioRain() {
       let renderer: RainRenderer | undefined
       let observer: IntersectionObserver | undefined
       let script: HTMLScriptElement | undefined
-      let frame = 0, openingStarted = 0
+      let frame = 0, openingStarted = 0, introActive = false
+      let timing = { reveal: 3.3, end: 4.4 }
       let inView = false, previous = 0, elapsed = 0, lastMove = -10000
       const input: Interaction = { x: 0, y: 0, strength: 0, scroll: scrollY }
       function stop() {
@@ -88,13 +97,22 @@ export default function PortfolioRain() {
       }
       function draw(now: number) {
         if (!renderer || !inView || document.hidden || paused) return
-        let opening = host.dataset.opening === 'playing' ? (now - openingStarted) / 1000 : undefined
-        if (opening !== undefined && opening >= 3.76) {
-          showPage()
-          opening = undefined
+        // The page reveals at timing.reveal while the wordmark keeps dissolving
+        // until timing.end. A skip (or scroll, hash, etc.) before the reveal ends it at once.
+        let opening = introActive ? (now - openingStarted) / 1000 : undefined
+        if (opening !== undefined) {
+          if (host.dataset.opening && opening >= timing.reveal) showPage()
+          else if (!host.dataset.opening && opening < timing.reveal) opening = undefined
+          if (opening === undefined || opening >= timing.end) {
+            introActive = false
+            opening = undefined
+          }
         }
         if (opening !== undefined || now - previous >= 1000 / 30 - 1) {
-          elapsed += previous ? Math.min(now - previous, 120) * (opening === undefined ? .0006 : .001) : 0
+          // Rain runs faster during the opening and eases to ambient speed as it dissolves.
+          const rate = opening === undefined ? .0006
+            : .0006 + .0004 * (1 - smooth((opening - timing.reveal) / (timing.end - timing.reveal)))
+          elapsed += previous ? Math.min(now - previous, 120) * rate : 0
           previous = now
           input.strength = Math.max(0, 1 - (now - lastMove) / 950)
           input.scroll += (scrollY - input.scroll) * .18
@@ -115,7 +133,7 @@ export default function PortfolioRain() {
       }
       function resize() {
         renderer!.resize(1)
-        const opening = host.dataset.opening ? Math.max(0, (performance.now() - openingStarted) / 1000) : undefined
+        const opening = introActive ? Math.max(0, (performance.now() - openingStarted) / 1000) : undefined
         renderer!.render(elapsed, .16, opening, input)
       }
       function attach() {
@@ -124,7 +142,9 @@ export default function PortfolioRain() {
         layer.appendChild(canvas)
         try {
           renderer = window.InfinityRain!.attach(canvas, { allowCanvas2D: false })
+          timing = window.InfinityRain!.intro ?? timing
           openingStarted = performance.now()
+          introActive = host.dataset.opening === 'pending'
           resize()
         }
         catch { failed(); return }
