@@ -9,7 +9,7 @@ export default function Hero() {
         }}
       />
 
-      <div className="relative z-10 text-center px-6 max-w-4xl mx-auto">
+      <div className="rain-scrim relative z-10 text-center px-6 max-w-4xl mx-auto">
         <div
           className="inline-flex items-center gap-2 text-xs font-medium tracking-widest uppercase mb-8 px-4 py-2 rounded-full"
           style={{
@@ -53,7 +53,7 @@ export default function Hero() {
 
       {/* Scroll hint */}
       <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2">
-        <span className="text-xs" style={{ color: 'var(--muted)' }}>scroll</span>
+        <span className="rain-scrim text-xs" style={{ color: 'var(--muted)' }}>scroll</span>
         <div className="w-px h-8 animate-pulse" style={{ background: 'var(--accent)' }} />
       </div>
     </section>

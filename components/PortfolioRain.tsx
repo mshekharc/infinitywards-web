@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react'
 type Interaction = { x: number, y: number, strength: number, scroll: number }
 type RainRenderer = {
   resize: (quality: number) => void
-  render: (time: number, drift: number, opening: undefined, input: Interaction) => void
+  render: (time: number, drift: number, opening: number | undefined, input: Interaction) => void
   dispose: () => void
 }
 
@@ -15,16 +15,42 @@ declare global {
   }
 }
 
+// Runs as the server HTML is parsed, before the portfolio content can paint.
+// If hydration or the renderer stalls, release the server-rendered page.
+const prepareOpening = `(() => {
+  const host = document.currentScript.parentElement;
+  const nav = performance.getEntriesByType('navigation')[0];
+  if (document.hidden || location.hash || scrollY >= 8 || nav?.type === 'back_forward' ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return;
+  host.dataset.opening = 'pending';
+  setTimeout(() => {
+    if (host.dataset.opening === 'pending') delete host.dataset.opening;
+  }, 4000);
+})();`
+
 export default function PortfolioRain() {
   const field = useRef<HTMLDivElement>(null)
+  const skip = useRef<HTMLButtonElement>(null)
   const playback = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const layer = field.current!, control = playback.current!
+    const layer = field.current!, control = playback.current!, skipButton = skip.current!
+    const host = layer.parentElement!
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const connection = (navigator as Navigator & { connection?: EventTarget & { saveData: boolean } }).connection
     let cleanup = () => {}
     let paused = false
+
+    function showPage() {
+      const hadFocus = document.activeElement === skipButton
+      delete host.dataset.opening
+      if (hadFocus) document.getElementById('content')?.focus({ preventScroll: true })
+    }
+
+    function skipIntro() {
+      showPage()
+      document.getElementById('content')?.focus({ preventScroll: true })
+    }
 
     function preference() {
       cleanup()
@@ -32,6 +58,7 @@ export default function PortfolioRain() {
       control.disabled = true
       control.setAttribute('aria-label', reason ? `Rain off (${reason})` : 'Background rain loading')
       layer.dataset.phase = 'poster'
+      if (reason || document.hidden || location.hash || scrollY >= 8) showPage()
       if (reason) return
 
       const events = new AbortController()
@@ -39,14 +66,12 @@ export default function PortfolioRain() {
       let renderer: RainRenderer | undefined
       let observer: IntersectionObserver | undefined
       let script: HTMLScriptElement | undefined
-      let idle = 0, timer = 0, frame = 0
+      let frame = 0, openingStarted = 0
       let inView = false, previous = 0, elapsed = 0, lastMove = -10000
       const input: Interaction = { x: 0, y: 0, strength: 0, scroll: scrollY }
       function stop() {
         events.abort()
         cancelAnimationFrame(frame)
-        if (idle) window.cancelIdleCallback(idle)
-        clearTimeout(timer)
         observer?.disconnect()
         script?.remove()
         renderer?.dispose()
@@ -54,6 +79,7 @@ export default function PortfolioRain() {
       }
       cleanup = stop
       function failed() {
+        showPage()
         stop()
         cleanup = () => {}
         layer.dataset.phase = 'poster'
@@ -62,12 +88,17 @@ export default function PortfolioRain() {
       }
       function draw(now: number) {
         if (!renderer || !inView || document.hidden || paused) return
-        if (now - previous >= 1000 / 30 - 1) {
-          elapsed += previous ? Math.min(now - previous, 120) * .0006 : 0
+        let opening = host.dataset.opening === 'playing' ? (now - openingStarted) / 1000 : undefined
+        if (opening !== undefined && opening >= 3.76) {
+          showPage()
+          opening = undefined
+        }
+        if (opening !== undefined || now - previous >= 1000 / 30 - 1) {
+          elapsed += previous ? Math.min(now - previous, 120) * (opening === undefined ? .0006 : .001) : 0
           previous = now
           input.strength = Math.max(0, 1 - (now - lastMove) / 950)
           input.scroll += (scrollY - input.scroll) * .18
-          try { renderer.render(elapsed, .16, undefined, input) } catch { failed(); return }
+          try { renderer.render(elapsed, .16, opening, input) } catch { failed(); return }
         }
         frame = requestAnimationFrame(draw)
       }
@@ -83,15 +114,21 @@ export default function PortfolioRain() {
         control.dataset.paused = String(paused)
       }
       function resize() {
-        try { renderer?.resize(.8); renderer?.render(elapsed, .16, undefined, input) }
-        catch { failed() }
+        renderer!.resize(1)
+        const opening = host.dataset.opening ? Math.max(0, (performance.now() - openingStarted) / 1000) : undefined
+        renderer!.render(elapsed, .16, opening, input)
       }
       function attach() {
         if (signal.aborted) return
         const canvas = document.createElement('canvas')
         layer.appendChild(canvas)
-        try { renderer = window.InfinityRain!.attach(canvas, { allowCanvas2D: false }) }
+        try {
+          renderer = window.InfinityRain!.attach(canvas, { allowCanvas2D: false })
+          openingStarted = performance.now()
+          resize()
+        }
         catch { failed(); return }
+        if (host.dataset.opening === 'pending') host.dataset.opening = 'playing'
         layer.dataset.phase = 'ambient'
         control.disabled = false
         label()
@@ -105,9 +142,11 @@ export default function PortfolioRain() {
           input.y = event.clientY
           lastMove = performance.now()
         }, { passive: true, signal })
-        window.addEventListener('resize', resize, { signal })
-        document.addEventListener('visibilitychange', schedule, { signal })
-        resize()
+        window.addEventListener('resize', () => { try { resize() } catch { failed() } }, { signal })
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) showPage()
+          schedule()
+        }, { signal })
       }
       function loadRenderer() {
         if (window.InfinityRain) { attach(); return }
@@ -117,11 +156,18 @@ export default function PortfolioRain() {
         script.addEventListener('error', failed, { once: true, signal })
         document.head.appendChild(script)
       }
-      // Schedule after the first paint and give hydration priority over the atlas.
-      frame = requestAnimationFrame(() => {
-        if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(loadRenderer, { timeout: 1800 })
-        else timer = window.setTimeout(loadRenderer, 120)
-      })
+      if (host.dataset.opening) {
+        skipButton.addEventListener('click', skipIntro, { signal })
+        window.addEventListener('keydown', event => {
+          if (!host.dataset.opening) return
+          if (event.key === 'Escape') skipIntro()
+          else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') showPage()
+        }, { signal, capture: true })
+        window.addEventListener('hashchange', showPage, { signal })
+        window.addEventListener('pagehide', showPage, { signal })
+        window.addEventListener('scroll', () => { if (scrollY >= 8 && host.dataset.opening) showPage() }, { passive: true, signal })
+      }
+      loadRenderer()
     }
     preference()
     motion.addEventListener('change', preference)
@@ -135,7 +181,9 @@ export default function PortfolioRain() {
 
   return (
     <>
+      <script dangerouslySetInnerHTML={{ __html: prepareOpening }} />
       <div className="home-rain" aria-hidden="true" data-phase="poster" ref={field} />
+      <button className="rain-control rain-skip" type="button" ref={skip}>Skip intro</button>
       <button id="rain-toggle" type="button" className="rain-control" disabled
         aria-label="Background rain loading" ref={playback}><span aria-hidden="true" /></button>
     </>

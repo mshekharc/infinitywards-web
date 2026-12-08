@@ -17,7 +17,7 @@ export default function Home() {
     jobTitle: profile.title, url: profile.url, sameAs: [profile.github, profile.linkedin] }
 
   return (
-    <div className="portfolio min-h-screen">
+    <div className="portfolio min-h-screen" suppressHydrationWarning>
       <a className="skip-link" href="#content">Skip to content</a>
       <PortfolioRain />
       <div className="portfolio-content">

@@ -35,10 +35,12 @@ export default function Interests() {
   return (
     <section tabIndex={-1} id="interests" className="portfolio-band py-32 px-6">
       <div className="max-w-6xl mx-auto">
-        <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
-          Interests
-        </span>
-        <h2 className="text-4xl font-bold mt-3 mb-12">What drives me</h2>
+        <header className="rain-scrim w-fit mb-12">
+          <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
+            Interests
+          </span>
+          <h2 className="text-4xl font-bold mt-3">What drives me</h2>
+        </header>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {interests.map(item => (

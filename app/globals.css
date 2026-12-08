@@ -9,25 +9,31 @@ body { background: var(--background); color: var(--foreground); font-family: Int
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: var(--background); }
 ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 3px; }
-.portfolio { position: relative; isolation: isolate; }
-.portfolio-content { position: relative; z-index: 1; --accent: var(--accent-ink); }
-.portfolio-content main > section { background-color: rgb(10 10 15 / .62); }
-.portfolio-content main > #home { background-color: rgb(10 10 15 / .49); }
-.portfolio-content main > .portfolio-band { background-color: rgb(19 19 26 / .86); }
+.portfolio { position: relative; isolation: isolate; --rain-ambient-opacity: .72; }
+.portfolio-content { position: relative; z-index: 1; --accent: var(--accent-ink); transition: opacity .45s ease-out; }
+.portfolio[data-opening] :is(.portfolio-content, .skip-link) { visibility: hidden; opacity: 0; transition: none; }
+.rain-scrim {
+  --scrim: rgb(10 10 15 / .82);
+  background: var(--scrim);
+  box-shadow: 0 0 1.25rem .4rem var(--scrim);
+  border-radius: .4rem;
+}
 .portfolio footer { background: var(--background); }
 @media (min-width: 641px) { .portfolio footer { padding-inline: max(4.5rem, 4vw); } }
 .home-rain {
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .29;
-  background: var(--background) url('/rain/poster.svg') repeat;
-  mask-image: radial-gradient(ellipse at center, #0008, black 85%);
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  opacity: var(--rain-ambient-opacity); transition: opacity .45s ease-out;
 }
+.home-rain[data-phase="poster"] { background: var(--background) url('/rain/poster.svg') repeat; }
+.portfolio[data-opening] .home-rain { opacity: 1; }
 .home-rain canvas { display: block; width: 100%; height: 100%; }
 .rain-control, .nav-button {
   display: inline-flex; justify-content: center; align-items: center; gap: .5rem; cursor: pointer;
   background: var(--surface); color: var(--foreground); border: 1px solid #545464; border-radius: .55rem;
 }
 .rain-control { position: fixed; bottom: max(1rem, env(safe-area-inset-bottom)); right: 1rem; z-index: 12; width: 44px; height: 44px; }
-.rain-control:disabled { display: none; }
+.rain-control:disabled, .rain-skip, .portfolio[data-opening] #rain-toggle { display: none; }
+.portfolio[data-opening] .rain-skip { display: inline-flex; width: auto; padding-inline: 1rem; }
 .rain-control span { width: 11px; height: 13px; border-inline: 3px solid currentColor; }
 .rain-control[data-paused="true"] span { width: 0; height: 0; border: 6px solid transparent; border-right: 0; border-left: 10px solid currentColor; }
 .skip-link { position: fixed; top: .5rem; left: 1rem; transform: translateY(-180%); z-index: 100; padding: .7rem 1rem; border-radius: .4rem; background: var(--surface); color: white; }

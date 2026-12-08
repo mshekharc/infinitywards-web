@@ -54,10 +54,12 @@ export default function Projects() {
   return (
     <section tabIndex={-1} id="projects" className="portfolio-band py-32 px-6">
       <div className="max-w-6xl mx-auto">
-        <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
-          Projects
-        </span>
-        <h2 className="text-4xl font-bold mt-3 mb-12">Things I&apos;ve built</h2>
+        <header className="rain-scrim w-fit mb-12">
+          <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
+            Projects
+          </span>
+          <h2 className="text-4xl font-bold mt-3">Things I&apos;ve built</h2>
+        </header>
 
         <div className="grid md:grid-cols-2 gap-6">
           {projects.map(p => (

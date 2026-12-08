@@ -60,7 +60,7 @@ export default function Contact() {
 
   return (
     <section tabIndex={-1} id="contact" className="py-32 px-6">
-      <div className="max-w-2xl mx-auto">
+      <div className="rain-scrim max-w-2xl mx-auto">
         <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>Contact</span>
         <h2 className="text-4xl font-bold mt-3 mb-4">Let&apos;s talk</h2>
         <p className="mb-10" style={{ color: 'var(--muted)' }}>
