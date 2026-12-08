@@ -27,7 +27,7 @@ const projects = [
 
 export default function Projects() {
   return (
-    <section id="projects" className="py-32 px-6" style={{ background: 'var(--surface)' }}>
+    <section id="projects" className="portfolio-band py-32 px-6">
       <div className="max-w-6xl mx-auto">
         <span className="text-xs font-medium tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
           Projects

@@ -1,0 +1,11 @@
+:root {
+  --background: #0a0a0f;
+  --foreground: #e8e8f0;
+  --accent: #6366f1;
+  --accent-ink: #9a9cfb;
+  --accent-fill: #5557d4;
+  --accent-glow: rgba(99, 102, 241, 0.15);
+  --surface: #13131a;
+  --surface-border: rgba(255, 255, 255, 0.06);
+  --muted: #a0a7b5;
+}

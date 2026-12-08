@@ -95,7 +95,7 @@ export default function Contact() {
               type="submit"
               disabled={status === 'sending'}
               className="px-6 py-3 rounded-lg text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
-              style={{ background: 'var(--accent)', color: 'white' }}
+              style={{ background: 'var(--accent-fill)', color: 'white' }}
             >
               {status === 'sending' ? 'Sending…' : 'Send message'}
             </button>

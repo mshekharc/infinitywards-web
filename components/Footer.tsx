@@ -11,7 +11,10 @@ export default function Footer() {
         <span>
           <span style={{ color: 'var(--accent)' }}>∞</span> InfinityWards — Mrigank Shekhar Chaubey
         </span>
-        <div className="flex gap-6">
+        <div className="flex flex-wrap justify-center gap-6">
+          <a href="/rain.html" className="hover:text-white transition-colors">
+            Digital rain
+          </a>
           <a
             href="mailto:mriganksc@infinitywards.com"
             className="hover:text-white transition-colors"

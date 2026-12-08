@@ -1,14 +1,5 @@
 @import "tailwindcss";
-
-:root {
-  --background: #0a0a0f;
-  --foreground: #e8e8f0;
-  --accent: #6366f1;
-  --accent-glow: rgba(99, 102, 241, 0.15);
-  --surface: #13131a;
-  --surface-border: rgba(255, 255, 255, 0.06);
-  --muted: #6b7280;
-}
+@import "../public/portfolio-theme.css";
 
 * {
   box-sizing: border-box;
@@ -26,7 +17,7 @@ body {
 }
 
 ::selection {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: white;
 }
 
@@ -41,4 +32,42 @@ body {
 ::-webkit-scrollbar-thumb {
   background: var(--accent);
   border-radius: 2px;
+}
+
+.portfolio { position: relative; isolation: isolate; }
+.portfolio-content { position: relative; z-index: 1; --accent: var(--accent-ink); }
+.portfolio-band { background: color-mix(in srgb, var(--surface) 56%, transparent); }
+.home-rain { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .17; }
+.home-rain canvas { display: block; width: 100%; height: 100%; }
+.rain-effects[data-phase="intro"] .home-rain { opacity: 1; transition: none; }
+.rain-effects[data-phase="ambient"] .home-rain {
+  mask-image: radial-gradient(ellipse 55% 55% at 50% 47%, rgb(0 0 0 / .35), rgb(0 0 0 / .55) 50%, black);
+}
+.rain-effects[data-phase="intro"] ~ .portfolio-content { opacity: 0; visibility: hidden; transition: none; }
+.rain-effects[data-phase="off"] .home-rain { display: none; }
+.rain-control {
+  display: none; position: fixed; bottom: max(1rem, env(safe-area-inset-bottom));
+  right: max(1rem, env(safe-area-inset-right)); z-index: 60; cursor: pointer;
+  color: var(--foreground); background: var(--surface); border: 1px solid var(--surface-border);
+  border-radius: .55rem; min-height: 44px; padding: 0 .9rem; font-size: .875rem;
+}
+.rain-control:hover { border-color: var(--accent); }
+.rain-control:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.rain-effects[data-phase="intro"] .rain-skip { display: block; }
+.rain-effects[data-phase="ambient"] .rain-playback { display: grid; place-items: center; width: 44px; padding: 0; }
+.rain-playback span { width: 11px; height: 13px; border-inline: 3px solid currentColor; }
+.rain-playback[data-paused="true"] span { width: 0; height: 0; border: 6px solid transparent; border-right: 0; border-left: 10px solid currentColor; }
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  /* Give the renderer a short first-paint window. A blocked script or a slow
+     connection still reveals the server-rendered portfolio automatically. */
+  .portfolio:not(:has(:target)) .rain-effects[data-phase="waiting"] ~ .portfolio-content {
+    animation: await-rain 2s step-end;
+  }
+  @keyframes await-rain {
+    from { visibility: hidden; opacity: 0; }
+    to { visibility: visible; opacity: 1; }
+  }
+}
+@media (max-width: 640px) {
+  .portfolio footer { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
